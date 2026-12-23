@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Addon Guard for Elementor
  * Description:       Audits Elementor addons and widget usage, flags known vulnerable versions and adds safe hardening for client sites.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Requires Plugins:  elementor
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'PSUKAGFE_VERSION', '1.0.0' );
+define( 'PSUKAGFE_VERSION', '1.0.1' );
 define( 'PSUKAGFE_FILE', __FILE__ );
 define( 'PSUKAGFE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PSUKAGFE_URL', plugin_dir_url( __FILE__ ) );

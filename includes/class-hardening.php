@@ -19,7 +19,7 @@ final class Hardening {
 
 	public function register() {
 		if ( Settings::get( 'restrict_risky_widgets' ) ) {
-			add_action( 'elementor/widgets/register', array( $this, 'unregister_risky_widgets' ), 999 );
+			add_filter( 'elementor/document/config', array( $this, 'hide_risky_widgets' ), 999 );
 		}
 		if ( Settings::get( 'harden_form_uploads' ) ) {
 			// Per-field hook runs after Elementor Pro's own upload validation (priority 10), when $_FILES is normalized.
@@ -41,15 +41,23 @@ final class Hardening {
 	}
 
 	/**
-	 * @param \Elementor\Widgets_Manager $widgets_manager
+	 * Hides risky widgets from the editor panel for non-admins.
+	 *
+	 * The widgets must stay registered: Elementor does not render unregistered widgets for visitors
+	 * and drops them from `_elementor_data` when the document is saved.
+	 *
+	 * @param array $config Additional document config, merged over Elementor's own.
+	 * @return array
 	 */
-	public function unregister_risky_widgets( $widgets_manager ) {
+	public function hide_risky_widgets( $config ) {
 		if ( current_user_can( 'manage_options' ) ) {
-			return;
+			return $config;
 		}
+		$config = is_array( $config ) ? $config : array();
 		foreach ( self::RISKY_WIDGETS as $name ) {
-			$widgets_manager->unregister( $name );
+			$config['panel']['widgets_settings'][ $name ]['show_in_panel'] = false;
 		}
+		return $config;
 	}
 
 	/**

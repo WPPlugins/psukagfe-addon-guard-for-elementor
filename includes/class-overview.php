@@ -201,7 +201,7 @@ final class Overview {
 			? __( 'Run a widget scan to see whether your content uses these widgets.', 'psukagfe-addon-guard-for-elementor' )
 			: ( $risky
 				/* translators: 1: instances, 2: pages */
-				? sprintf( __( 'Your content uses these widgets %1$d times on %2$d pages. Existing widgets keep working; non-admins just cannot add or edit them.', 'psukagfe-addon-guard-for-elementor' ), $risky, $risky_pages )
+				? sprintf( __( 'Your content uses these widgets %1$d times on %2$d pages. Existing widgets keep working; non-admins just do not see them in the widget panel.', 'psukagfe-addon-guard-for-elementor' ), $risky, $risky_pages )
 				: __( 'Your content does not use these widgets.', 'psukagfe-addon-guard-for-elementor' ) );
 
 		list( $forms ) = $count( array( 'form' ) );
@@ -213,7 +213,7 @@ final class Overview {
 			$forms_hint = $forms
 				/* translators: %d: number of forms */
 				? sprintf( _n( 'Your content has %d Elementor Pro form.', 'Your content has %d Elementor Pro forms.', $forms, 'psukagfe-addon-guard-for-elementor' ), $forms )
-				: __( 'Your content has no Elementor Pro forms.', 'psukagfe-addon-guard-for-elementor' );
+				: __( 'Your content has no classic Elementor Pro Form widgets. Atomic forms (Elementor 4) are not counted.', 'psukagfe-addon-guard-for-elementor' );
 		}
 
 		return array(

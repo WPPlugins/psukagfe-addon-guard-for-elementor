@@ -128,7 +128,7 @@ final class Admin_Page {
 			'hardening' => __( 'Hardening', 'psukagfe-addon-guard-for-elementor' ),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$tab = isset( $_GET['tab'] ) && isset( $tabs[ $_GET['tab'] ] ) ? sanitize_key( $_GET['tab'] ) : 'overview';
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) && isset( $tabs[ $_GET['tab'] ] ) ? sanitize_key( $_GET['tab'] ) : 'overview';
 
 		echo '<div class="wrap psukagfe"><h1>' . esc_html__( 'Addon Guard for Elementor', 'psukagfe-addon-guard-for-elementor' ) . '</h1>';
 		settings_errors(); // Tools pages do not print the "Settings saved" notice on their own.
@@ -675,14 +675,14 @@ final class Admin_Page {
 			),
 			'restrict_risky_widgets' => array(
 				'title'   => __( 'Hide risky widgets from non-admins', 'psukagfe-addon-guard-for-elementor' ),
-				'what'    => __( 'Removes the HTML, Shortcode and Code Highlight widgets from the Elementor editor for everyone except administrators. These widgets accept raw markup by design.', 'psukagfe-addon-guard-for-elementor' ),
+				'what'    => __( 'Hides the HTML, Shortcode and Code Highlight widgets in the Elementor widget panel for everyone except administrators. These widgets accept raw markup by design. Widgets already on your pages keep working.', 'psukagfe-addon-guard-for-elementor' ),
 				'affects' => __( 'Editors, authors and other non-admin users of the Elementor editor.', 'psukagfe-addon-guard-for-elementor' ),
 			),
 			'harden_form_uploads'    => array(
 				'title'   => __( 'Safe form uploads', 'psukagfe-addon-guard-for-elementor' ),
 				/* translators: %s: list of file extensions */
-				'what'    => sprintf( __( 'Accepts only %s in Elementor Pro form file fields and checks that the file content matches its extension, so a script renamed to .jpg is rejected.', 'psukagfe-addon-guard-for-elementor' ), implode( ', ', Hardening::SAFE_UPLOAD_EXT ) ),
-				'affects' => __( 'Visitors who upload files through your forms.', 'psukagfe-addon-guard-for-elementor' ),
+				'what'    => sprintf( __( 'Accepts only %s in file fields of the classic Elementor Pro Form widget and checks that the file content matches its extension, so a script renamed to .jpg is rejected. Do not rely on it for atomic forms (Elementor 4).', 'psukagfe-addon-guard-for-elementor' ), implode( ', ', Hardening::SAFE_UPLOAD_EXT ) ),
+				'affects' => __( 'Visitors who upload files through classic Elementor Pro forms.', 'psukagfe-addon-guard-for-elementor' ),
 			),
 		);
 
@@ -835,6 +835,8 @@ final class Admin_Page {
 		}
 		/* translators: %d: number of entries kept */
 		echo '<h3>' . esc_html( sprintf( __( 'Latest %d attempts', 'psukagfe-addon-guard-for-elementor' ), \Psukagfe\Save_Guard::LOG_MAX ) ) . '</h3>';
+		/* translators: %d: number of days */
+		echo '<p class="psukagfe-muted">' . esc_html( sprintf( __( 'Entries are deleted after %d days.', 'psukagfe-addon-guard-for-elementor' ), \Psukagfe\Save_Guard::LOG_DAYS ) ) . '</p>';
 		echo '<div class="psukagfe-table-wrap"><table class="widefat striped psukagfe-log"><thead><tr>';
 		foreach ( array( __( 'When', 'psukagfe-addon-guard-for-elementor' ), __( 'User', 'psukagfe-addon-guard-for-elementor' ), __( 'Page', 'psukagfe-addon-guard-for-elementor' ), __( 'What was blocked', 'psukagfe-addon-guard-for-elementor' ), __( 'Where in the data', 'psukagfe-addon-guard-for-elementor' ) ) as $th ) {
 			echo '<th scope="col">' . esc_html( $th ) . '</th>';
@@ -842,10 +844,13 @@ final class Admin_Page {
 		echo '</tr></thead><tbody>';
 		foreach ( $log as $row ) {
 			$user = get_userdata( (int) $row['user'] );
+			$gone = (int) $row['user']
+				/* translators: %d: user ID */
+				? sprintf( __( 'Deleted user (#%d)', 'psukagfe-addon-guard-for-elementor' ), (int) $row['user'] )
+				: __( 'Unknown or erased user', 'psukagfe-addon-guard-for-elementor' );
 			$who  = $user
 				? esc_html( $user->display_name ) . '<br><span class="psukagfe-muted">' . esc_html( $user->user_login . ' · ' . implode( ', ', $user->roles ) ) . '</span>'
-				/* translators: %d: user ID */
-				: '<span class="psukagfe-muted">' . esc_html( sprintf( __( 'Deleted user (#%d)', 'psukagfe-addon-guard-for-elementor' ), (int) $row['user'] ) ) . '</span>';
+				: '<span class="psukagfe-muted">' . esc_html( $gone ) . '</span>';
 			$post = (int) $row['post'];
 			if ( ! $post ) {
 				$where = '—';

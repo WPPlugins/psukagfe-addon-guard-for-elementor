@@ -22,6 +22,7 @@ final class Save_Guard {
 	const META_KEY   = '_elementor_data';
 	const LOG_OPTION = 'psukagfe_blocked_log';
 	const LOG_MAX    = 20;
+	const LOG_DAYS   = 30; // Entries hold a user ID, so they are not kept longer than the chart needs.
 
 	/** Per-day counters (site timezone) for the 30-day chart: [ 'Y-m-d' => count ]. */
 	const DAILY_OPTION = 'psukagfe_blocked_daily';
@@ -134,10 +135,50 @@ final class Save_Guard {
 	}
 
 	/**
-	 * @return array<int, array{time:int,user:int,post:int,via:string,path:string,reason:string}>
+	 * Entries of the last LOG_DAYS days, newest first.
+	 *
+	 * @param int $now Unix timestamp of "now".
+	 * @return array<int, array{time:int,user:int,post:int,via:string,path:string,reason:string}> user 0 = erased on request.
 	 */
-	public function get_log() {
-		return (array) get_option( self::LOG_OPTION, array() );
+	public function get_log( $now = 0 ) {
+		$oldest = ( $now ? (int) $now : time() ) - self::LOG_DAYS * DAY_IN_SECONDS;
+		return array_values(
+			array_filter(
+				(array) get_option( self::LOG_OPTION, array() ),
+				function ( $row ) use ( $oldest ) {
+					return (int) $row['time'] >= $oldest;
+				}
+			)
+		);
+	}
+
+	/** Deletes expired entries from the database. Runs daily, also when the guard is switched off. */
+	public function prune_log() {
+		$log = $this->get_log();
+		if ( count( $log ) < count( (array) get_option( self::LOG_OPTION, array() ) ) ) {
+			update_option( self::LOG_OPTION, $log, false );
+		}
+	}
+
+	/**
+	 * Removes the link to a person from the log; the entries themselves stay.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool Whether anything was changed.
+	 */
+	public function forget_user( $user_id ) {
+		$log     = (array) get_option( self::LOG_OPTION, array() );
+		$changed = false;
+		foreach ( $log as $i => $row ) {
+			if ( $user_id && (int) $row['user'] === (int) $user_id ) {
+				$log[ $i ]['user'] = 0;
+				$changed           = true;
+			}
+		}
+		if ( $changed ) {
+			update_option( self::LOG_OPTION, $log, false );
+		}
+		return $changed;
 	}
 
 	private function log( $post_id, $via, array $finding ) {
@@ -198,7 +239,7 @@ final class Save_Guard {
 		$daily = get_option( self::DAILY_OPTION, null );
 		if ( ! is_array( $daily ) ) {
 			$daily = array();
-			foreach ( $this->get_log() as $row ) {
+			foreach ( $this->get_log( $now ) as $row ) {
 				$d           = wp_date( 'Y-m-d', (int) $row['time'] );
 				$daily[ $d ] = ( isset( $daily[ $d ] ) ? $daily[ $d ] : 0 ) + 1;
 			}

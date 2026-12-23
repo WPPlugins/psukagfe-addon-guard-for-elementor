@@ -48,6 +48,7 @@ final class Plugin {
 		require_once PSUKAGFE_DIR . 'includes/class-payload-detector.php';
 		require_once PSUKAGFE_DIR . 'includes/class-save-guard.php';
 		require_once PSUKAGFE_DIR . 'includes/class-hardening.php';
+		require_once PSUKAGFE_DIR . 'includes/class-privacy.php';
 		require_once PSUKAGFE_DIR . 'includes/class-site-health.php';
 		require_once PSUKAGFE_DIR . 'includes/class-overview.php';
 
@@ -59,7 +60,10 @@ final class Plugin {
 		$this->hardening->register();
 		$this->vulns->register();
 		( new Site_Health( $this ) )->register();
+		( new Privacy( $this->hardening->save_guard() ) )->register();
+		add_action( self::CRON_HOOK, array( $this->hardening->save_guard(), 'prune_log' ), 5 ); // Before the long scan.
 		add_action( self::CRON_HOOK, array( $this->scanner, 'run_full_scan' ) );
+		add_action( 'admin_init', array( __CLASS__, 'schedule_scan' ) );
 
 		if ( is_admin() ) {
 			require_once PSUKAGFE_DIR . 'includes/admin/class-admin-page.php';
@@ -76,14 +80,38 @@ final class Plugin {
 		if ( false === get_option( self::OPTION_SETTINGS ) ) {
 			add_option( self::OPTION_SETTINGS, Settings::defaults_raw(), '', false );
 		}
+		self::schedule_scan();
+	}
+
+	/**
+	 * Also runs on admin_init: the activation hook fires only once per network and never on update,
+	 * so other network sites and sites with a cleared cron would stay without the daily scan.
+	 */
+	public static function schedule_scan() {
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_HOOK );
 		}
 	}
 
-	public static function deactivate() {
+	/**
+	 * @param bool $network_wide Whether the plugin is deactivated for the whole network.
+	 */
+	public static function deactivate( $network_wide = false ) {
+		if ( ! is_multisite() || ! $network_wide ) {
+			self::clear_events();
+			return;
+		}
+		foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $site_id ) {
+			switch_to_blog( $site_id );
+			self::clear_events();
+			restore_current_blog();
+		}
+	}
+
+	private static function clear_events() {
 		wp_clear_scheduled_hook( self::CRON_HOOK );
 		wp_clear_scheduled_hook( 'psukagfe_vuln_refresh' );
 		wp_clear_scheduled_hook( 'psukagfe_vuln_refresh_now' );
+		wp_unschedule_hook( 'psukagfe_vuln_refresh_retry' );
 	}
 }
